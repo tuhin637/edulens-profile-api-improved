@@ -6,6 +6,15 @@ const normalize = (value: string) => value.toLowerCase().replace(/\s+/g, " ").tr
 
 export function createApp(db: DatabaseSync, extract: Extractor = ruleExtractor) {
   const app = express();
+
+  // Health check for the API root URL.
+  app.get("/", (_req, res) => {
+    res.status(200).json({
+      success: true,
+      message: "EduLens Profile API is running!",
+    });
+  });
+
   app.use(express.json({ limit: "10kb" }));
 
   app.param("id", (_req, res, next, id) => {
