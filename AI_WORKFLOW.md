@@ -1,39 +1,125 @@
-# AI Workflow Reflection
+# AI Workflow – EduLens Student Profile API
 
-I used ChatGPT as a development and review assistant while working on this assessment. I reviewed the final answers and project decisions instead of treating generated code as automatically correct.
+## 1. Why did I use AI, and what did I design myself?
 
-## 1. Why did you use AI, and what did you design yourself?
+I used AI during this assessment mainly as a helper, not as a replacement for my own thinking. It helped me understand the requirements, plan the project structure, review my code, and identify possible issues that I might have missed.
 
-I used ChatGPT to understand the assessment checklist, review my existing API, identify missing edge cases, improve the tests, and make the setup instructions clearer. I kept the solution focused on the two endpoints requested in the assessment.
+I used AI to:
+- Understand the assessment requirements and break them into smaller tasks.
+- Discuss API structure and database design.
+- Review input validation and error-handling logic.
+- Improve duplicate detection and profile history management.
+- Write and improve automated tests.
+- Review the README and project documentation.
 
-I chose a rule-based extractor instead of a live LLM API so the reviewer can run the project without an API key. I kept the data model separated into three tables: `notes` stores the original student messages, `items` stores the current state of each profile fact, and `changes` records which note caused an update. This makes it possible to show both the current profile and its history.
+However, I made the main technical decisions myself.
 
-## 2. How did you use AI to think through the problem?
+For example, I decided to use **Node.js, TypeScript, Express.js, and SQLite** because they are suitable for a small backend project and make the application easy to run locally.
 
-These are English versions of the requests I made while working on the assessment:
+I also decided to use a simple rule-based extraction function instead of requiring a paid AI API. My goal was to make sure anyone reviewing or testing my project could run it without needing an API key or additional AI service.
 
-**Example 1 — understanding the requirements**
+I designed the database with separate tables for student notes, current profile items, and profile changes. I wanted to keep the original notes and maintain a record of profile updates instead of simply replacing old information.
 
-> "Please read the EduLens Backend Engineer Intern Assessment carefully and explain what I need to build."
+## 2. How did I use AI to think through the problem?
 
-I used the response to make a checklist of the two required endpoints, input validation, profile history, tests, and the `AI_WORKFLOW.md` reflection.
+I did not just ask AI to generate the entire project. I used it to discuss specific problems and then checked whether its suggestions actually worked in my implementation.
 
-**Example 2 — reviewing my implementation**
+Here are three examples of how I used AI during development.
 
-> "I have completed this project. Review it carefully against the assessment requirements and tell me what is missing."
+### Example 1: Understanding the requirements and planning the API
 
-The review highlighted that my POST route used `/students/:id/updates`, while the assessment specifically requires `/students/:id/update`. It also highlighted that duplicate detection should check all previous notes, not just the latest note. I corrected both.
+**Prompt I used:**
 
-**An AI mistake or weak suggestion I checked**
+"Please read the EduLens Backend Engineer Intern Assessment carefully. Explain the main requirements and help me plan the two API endpoints and database structure. I want to keep the project simple and avoid unnecessary features."
 
-An earlier review described `AI_WORKFLOW.md` as if it were already included in my uploaded ZIP. When I checked the actual ZIP contents, that file was missing. I did not rely on the earlier statement; I added the missing file and checked the project file list again. I also kept the extractor's limitations visible in the README instead of claiming that a small rule-based helper understands every kind of student note.
+**What I learned:**
+
+This helped me understand that the project needed only two main endpoints:
+
+- POST `/students/:id/update` to process student notes.
+- GET `/students/:id/profile` to return the current profile and recent changes.
+
+I also understood that keeping the original notes and tracking profile changes were important parts of the assignment.
+
+### Example 2: Handling duplicate notes and profile history
+
+**Prompt I used:**
+
+"How should I handle duplicate student notes? If a student submits the same note again after submitting other notes, how can I prevent duplicate profile updates? Please suggest a simple approach."
+
+**What I learned and implemented:**
+
+During testing, I identified that checking only the latest note would not be enough. An older note could be submitted again after another note had already been processed.
+
+I improved the duplicate detection logic so that it checks previously processed notes for the same student.
+
+I tested this by submitting the same note twice. The first request updated the profile, while the second request returned a duplicate response without creating another update.
+
+### Example 3: Handling changes in student goals
+
+**Prompt I used:**
+
+"If a student previously wanted a frontend internship but later decides to pursue a backend internship, how should I update the current profile without losing the previous information? I also want to keep a history of the change."
+
+**What I learned and implemented:**
+
+I decided that the current profile should show the student's latest goal, while the previous goal should remain in the change history.
+
+For example, if a student changes their goal from a frontend internship to a backend internship, the new goal becomes active and the previous goal is recorded as replaced.
+
+This approach helps maintain an accurate current profile without losing useful information about the student's journey.
+
+### One mistake I caught and fixed
+
+During an AI-assisted code review, I found that the POST endpoint in my implementation used `/students/:id/updates`, while the assessment specifically required `/students/:id/update`.
+
+I corrected the endpoint and updated the related documentation.
+
+I also found a weakness in the initial duplicate detection approach, which checked only the latest note. I improved it to check all previously processed notes for that student.
+
+These experiences reminded me that AI suggestions should always be reviewed and tested. I should not assume that generated code is correct just because it looks reasonable.
 
 ## 3. How will I go forward from here?
 
-If 50,000 students started sending notes, I would expect these problems first:
+If 50,000 students start sending notes to this API, I expect some challenges as the number of requests and the use of real AI services increase.
 
-1. **Slow processing and traffic spikes:** I would move note extraction to a background job queue, return a processing status, and let workers process notes with controlled concurrency.
-2. **Incorrect extraction:** I would evaluate a real LLM against a reviewed test set, validate every response against a strict schema, log low-confidence cases, and let students correct profile items.
-3. **Concurrent updates and database limits:** I would move from SQLite to PostgreSQL, use transactions and idempotency keys, add indexes, and monitor query latency and lock contention. I would also add rate limiting, structured logs, metrics, and retry handling.
+I would focus on these three areas first.
 
-I would measure real traffic and failure patterns before adding more infrastructure. The assessment version stays small and easy to run.
+### 1. Slow responses and high request volume
+
+If many students submit notes at the same time, processing every request immediately could make the API slow.
+
+I would introduce a background job queue using a tool such as Redis and BullMQ. The API could accept a note quickly and process more expensive tasks in the background.
+
+I would also consider caching frequently requested profile data where appropriate.
+
+### 2. AI extraction mistakes and increasing costs
+
+A real AI model might misunderstand a student's note, extract incorrect information, or return an unexpected response. Sending every note to an AI service could also become expensive.
+
+I would improve this by:
+- Using structured JSON output from the AI model.
+- Validating the extracted data before updating the database.
+- Rejecting invalid or incomplete extraction results.
+- Adding retry handling for temporary AI service failures.
+- Monitoring AI usage and applying reasonable limits.
+
+I would also keep a record of the original student notes so that extracted information can be reviewed when necessary.
+
+### 3. Database conflicts and duplicate requests
+
+If the same student sends multiple updates at almost the same time, two requests might try to change the profile simultaneously.
+
+I would improve the database layer by moving to PostgreSQL and using proper transactions and database constraints.
+
+I would also introduce idempotency keys, so retrying the same request does not accidentally create duplicate updates.
+
+Finally, I would add rate limiting, structured logging, monitoring, and automated tests to make the system more reliable.
+
+### Final Thoughts
+
+This assessment helped me understand that backend development is not only about making API endpoints work. It is also about protecting data, handling unexpected situations, maintaining history, and thinking about how a system will behave as it grows.
+
+I also learned that AI can be a useful development assistant, but the final decisions, code review, and testing should remain my responsibility.
+
+I would like to continue improving this project as I learn more about backend development and real-world system design.
